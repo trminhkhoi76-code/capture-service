@@ -17,4 +17,4 @@ jobs:
       - run: npm test
       - run: |
           for file in src/*.js scripts/*.js; do node --check "$file"; done
-          bash -n deploy/firewall.sh
+          for file in deploy/*.sh; do bash -n "$file"; done
