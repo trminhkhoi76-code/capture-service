@@ -1,0 +1,33 @@
+[Unit]
+Description=Sandboxed Chromium screenshot renderer
+Requires=capture-firewall.service
+After=capture-firewall.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=capture-browser
+Group=capture-ipc
+WorkingDirectory=/opt/capture-service
+EnvironmentFile=/etc/capture-service/browser.env
+Environment=HOME=/var/lib/capture-browser
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/capture-service/.browsers
+RuntimeDirectory=capture-browser
+RuntimeDirectoryMode=0750
+StateDirectory=capture-browser
+UMask=0007
+ExecStart=/usr/bin/env node src/browser.js
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=65
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryHigh=1000M
+MemoryMax=1350M
+TasksMax=256
+
+[Install]
+WantedBy=multi-user.target

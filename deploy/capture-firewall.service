@@ -1,0 +1,11 @@
+[Unit]
+Description=Restrict Chromium renderer network egress
+Before=capture-browser.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/capture-service/deploy/firewall.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

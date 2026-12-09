@@ -1,0 +1,30 @@
+[Unit]
+Description=AWS SQS screenshot worker
+Requires=capture-browser.service
+After=capture-browser.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=capture-worker
+Group=capture-worker
+SupplementaryGroups=capture-ipc
+WorkingDirectory=/opt/capture-service
+EnvironmentFile=/etc/capture-service/worker.env
+Environment=AWS_EC2_METADATA_DISABLED=true
+UMask=0077
+ExecStart=/usr/bin/env node src/worker.js
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=125
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryHigh=150M
+MemoryMax=250M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target
