@@ -1,7 +1,7 @@
 [Unit]
 Description=Sandboxed Chromium screenshot renderer
-Requires=capture-firewall.service
-After=capture-firewall.service network-online.target
+Requires=capture-firewall.service capture-egress.service
+After=capture-firewall.service capture-egress.service network-online.target
 Wants=network-online.target
 
 [Service]

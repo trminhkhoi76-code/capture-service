@@ -18,6 +18,7 @@ PLAYWRIGHT_BROWSERS_PATH="$PWD/.browsers" node node_modules/playwright/cli.js in
 sudo groupadd -f capture-ipc
 id capture-browser >/dev/null 2>&1 || sudo useradd -r -M -g capture-ipc -s /usr/sbin/nologin capture-browser
 id capture-worker >/dev/null 2>&1 || sudo useradd -r -M -U -s /usr/sbin/nologin capture-worker
+id capture-egress >/dev/null 2>&1 || sudo useradd -r -M -U -s /usr/sbin/nologin capture-egress
 sudo install -d -m 0755 /opt/capture-service
 sudo cp -a src scripts deploy node_modules .browsers package.json /opt/capture-service/
 sudo chown -R root:root /opt/capture-service

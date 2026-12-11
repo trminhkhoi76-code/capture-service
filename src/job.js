@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { parsePublicUrl } from './public-url.js';
 
 export function parseOrigins(value) {
   const origins = new Set();
@@ -12,10 +13,15 @@ export function parseOrigins(value) {
 }
 
 export function allowedUrl(value, origins) {
+  if (origins === null) return parsePublicUrl(value).href;
   if (typeof value !== 'string' || value.length > 2048) throw new Error('Invalid URL');
   const u = new URL(value);
   if (u.protocol !== 'https:' || u.username || u.password || u.port || !origins.has(u.origin)) throw new Error('Origin not allowed');
   return u.href;
+}
+
+export function captureOrigins(environment) {
+  return environment.CAPTURE_PUBLIC_WEB === 'true' ? null : parseOrigins(environment.CAPTURE_ALLOWED_ORIGINS);
 }
 
 export function parseJob(raw, origins) {

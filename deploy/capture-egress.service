@@ -1,0 +1,25 @@
+[Unit]
+Description=Public website egress proxy for Chromium
+Requires=capture-firewall.service
+After=capture-firewall.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=capture-egress
+Group=capture-egress
+WorkingDirectory=/opt/capture-service
+ExecStart=/usr/bin/env node src/egress.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+MemoryHigh=64M
+MemoryMax=96M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

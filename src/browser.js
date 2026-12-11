@@ -1,9 +1,9 @@
 import http from 'node:http';
 import { chmod } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { parseJob, parseOrigins, allowedUrl } from './job.js';
+import { parseJob, captureOrigins, allowedUrl } from './job.js';
 
-const origins = parseOrigins(process.env.CAPTURE_ALLOWED_ORIGINS);
+const origins = captureOrigins(process.env);
 const socket = process.env.CAPTURE_SOCKET || '/run/capture-browser/renderer.sock';
 const env = Object.fromEntries(['PATH','HOME','LANG','LC_ALL','TZ','TMPDIR','PLAYWRIGHT_BROWSERS_PATH'].filter(k=>process.env[k]).map(k=>[k,process.env[k]]));
 let browser, busy = false, count = 0, stopping = false;
@@ -11,7 +11,10 @@ const log = (event, extra={}) => console.log(JSON.stringify({event,...extra}));
 
 async function getBrowser() {
   if (browser?.isConnected()) return browser;
-  browser = await chromium.launch({headless:true,chromiumSandbox:true,timeout:15000,env});
+  browser = await chromium.launch({
+    headless:true, chromiumSandbox:true, timeout:15000, env,
+    proxy:{server:'http://127.0.0.1:3180',bypass:'<-loopback>'}, args:['--disable-quic'],
+  });
   count = 0;
   log('browser_started',{version:browser.version()});
   return browser;

@@ -1,6 +1,6 @@
 [Unit]
 Description=Restrict Chromium renderer network egress
-Before=capture-browser.service
+Before=capture-browser.service capture-egress.service
 
 [Service]
 Type=oneshot

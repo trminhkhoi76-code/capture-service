@@ -8,7 +8,7 @@ Learning-oriented screenshot service on a dedicated Google Compute Engine VM (2 
 {"jobId":"demo-1","url":"https://example.com/","width":1280,"height":720,"deviceScaleFactor":1}
 ```
 
-Only explicitly allowed HTTPS origins; viewport only (no full-page); 4.2 million physical pixel cap; DPR 1 or 2; 20 MiB PNG limit. Use a fresh context per job and recycle browser after 30 attempts. Sites with external assets require additional approved origins. No WebSockets or service workers. DOMContentLoaded does not guarantee that every asynchronous asset is ready; screenshot timing is an MVP policy.
+The default mode accepts explicitly allowed HTTPS origins. Set `CAPTURE_PUBLIC_WEB=true` in the browser and worker environments to accept public HTTP and HTTPS sites with IPv4 connectivity. Capture includes the viewport, with a 4.2 million pixel cap and a 20 MiB PNG limit. Each job gets a fresh context, and the browser is recycled after 30 attempts. WebSockets and service workers are disabled.
 
 ## 1. Create a dedicated VM (billable)
 
@@ -99,7 +99,9 @@ Expect job_done and a PNG under captures/demo-1-<hash>.png. Identical canonical 
 
 ## Security and runtime evidence
 
-Browser and worker use distinct non-root Linux users. Browser has no AWS environment; IPC socket uses group permissions. Chromium sandbox is mandatory. Dedicated nftables table blocks renderer IPv4 private/metadata HTTP, IPv6 and non-web egress; DNS exceptions above. This is a UID-based defense for a dedicated VM, not a complete hostile-code containment boundary. The Playwright route allowlist does not cover every redirect or browser network mechanism; public redirects and public endpoints can still be reached. No arbitrary untrusted URLs or production credentials until network policy is validated and a dedicated egress proxy / isolation is implemented. Also review VPC routes, additional special ranges and DNS. Protect the browser service and never grant it sudo.
+The browser, egress proxy and worker use separate non-root accounts. Chromium uses the sandbox and reaches only the loopback proxy. The proxy checks DNS results and connects to the selected public IPv4 directly. The `capture_guard` rules limit proxy connections to public web ports and the VM DNS resolver. HTTP(S) redirects and subresources pass through the same checks. The renderer receives no AWS credentials.
+
+On the installed Debian VM, run `deploy/upgrade-public-web.sh` as root with the path to the reviewed source to enable public capture. The script restores the previous release if its renderer smoke test fails.
 
 ```bash
 sudo nft list table inet capture_guard
@@ -120,6 +122,6 @@ Check that no --no-sandbox is present in the actual browser command line. Seccom
 
 - Unit tests and syntax checks in CI; real Debian GCE sandbox, firewall and SQS/S3 E2E must be verified on the target VM.
 - No dependency lockfile yet; no public API, fleet orchestration, Terraform or automatic deployment.
-- No screenshots of untrusted origins, no authenticated browsing, no fullPage support.
+- Public capture uses anonymous browsing and a single viewport.
 - Validate cross-cloud credentials, output bucket policy, actual billing, DNS and resource limits before enabling AWS worker.
 - Node service restart and browser crash recovery are separate; inspect systemd and queue retries after faults. No production SLA.

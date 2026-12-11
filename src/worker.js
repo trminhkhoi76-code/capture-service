@@ -1,10 +1,10 @@
 import { SQSClient, ReceiveMessageCommand, DeleteMessageCommand } from '@aws-sdk/client-sqs';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { parseJob, parseOrigins, objectKey } from './job.js';
-import { render } from './ipc.js';
+import { parseJob, captureOrigins, objectKey } from './job.js';
+import { CaptureRejected, render } from './ipc.js';
 
-const origins=parseOrigins(process.env.CAPTURE_ALLOWED_ORIGINS);
+const origins=captureOrigins(process.env);
 const {AWS_REGION:region,SQS_QUEUE_URL:queue,S3_BUCKET:bucket}=process.env;
 if(!region || !queue || !bucket) throw new Error('Missing AWS_REGION, SQS_QUEUE_URL or S3_BUCKET');
 if(new URL(queue).protocol!=='https:') throw new Error('Queue URL must use HTTPS');
@@ -17,10 +17,19 @@ for(const signal of ['SIGTERM','SIGINT'])process.on(signal,()=>{stopping=true;po
 async function processMessage(message) {
   const start=Date.now();
   const job=parseJob(message.Body,origins);
-  const key=objectKey(job);
-  const image=await render(job);
+  let key=objectKey(job);
+  let result;
+  let contentType='image/png';
   try {
-    await s3.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:image,ContentType:'image/png',IfNoneMatch:'*',ServerSideEncryption:'AES256'}),{abortSignal:AbortSignal.timeout(25000)});
+    result=await render(job);
+  } catch(err) {
+    if (!(err instanceof CaptureRejected)) throw err;
+    key=key.replace(/\.png$/, '.failed');
+    result=Buffer.alloc(0);
+    contentType='application/octet-stream';
+  }
+  try {
+    await s3.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:result,ContentType:contentType,IfNoneMatch:'*',ServerSideEncryption:'AES256'}),{abortSignal:AbortSignal.timeout(25000)});
   } catch(err) {
     if(err.$metadata?.httpStatusCode!==412)throw err;
     log('duplicate_output',{jobId:job.jobId});
