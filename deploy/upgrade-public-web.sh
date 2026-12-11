@@ -41,11 +41,16 @@ done
 inputs+=("$stage/deploy/firewall.sh")
 destinations+=("$install_dir/deploy/firewall.sh")
 modes+=(0755)
+save_file() {
+  local file=$1
+  install -d -m 0700 "$backup$(dirname "$file")"
+  cp -a -- "$file" "$backup$file"
+}
 for file in "${destinations[@]}"; do
-  if [[ -f $file ]]; then cp -a --parents "$file" "$backup"; fi
+  if [[ -f $file ]]; then save_file "$file"; fi
 done
 for name in "${config[@]}"; do
-  cp -a --parents "/etc/capture-service/$name.env" "$backup"
+  save_file "/etc/capture-service/$name.env"
 done
 
 restore() {
