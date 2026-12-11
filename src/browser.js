@@ -3,6 +3,7 @@ import { chmod } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { parseJob, captureOrigins, allowedUrl } from './job.js';
 import { waitForVideoFrames } from './media.js';
+import { prepareFullPage, screenshotFullPage } from './full-page.js';
 
 const origins = captureOrigins(process.env);
 const socket = process.env.CAPTURE_SOCKET || '/run/capture-browser/renderer.sock';
@@ -23,11 +24,12 @@ async function getBrowser() {
 
 async function capture(job) {
   const started = Date.now();
+  const deadlineAt = performance.now() + 60000;
   const deadline = setTimeout(()=>{log('capture_deadline');process.exit(1)},60000);
   let context;
   try {
     const b = await getBrowser();
-    context = await b.newContext({viewport:{width:job.width,height:job.height},deviceScaleFactor:job.deviceScaleFactor,serviceWorkers:'block',acceptDownloads:false});
+    context = await b.newContext({viewport:{width:job.width,height:job.height},deviceScaleFactor:job.deviceScaleFactor,serviceWorkers:'block',acceptDownloads:false,reducedMotion:'reduce'});
     await context.route('**/*', async route => {
       try { allowedUrl(route.request().url(),origins); } catch { return route.abort(); }
       return route.continue();
@@ -38,8 +40,13 @@ async function capture(job) {
     const response = await page.goto(job.url,{waitUntil:'domcontentloaded',timeout:20000});
     if (!response || response.status()>=400) throw new Error('Navigation failed');
     allowedUrl(page.url(),origins);
-    const videoStatus = await waitForVideoFrames(page);
-    const image = await page.screenshot({type:'png',fullPage:false,animations:'disabled',timeout:12000});
+    const pageHeight = await prepareFullPage(page, job);
+    const videoBudget = Math.min(12000, deadlineAt - performance.now() - 9000);
+    if (videoBudget <= 0) throw new Error('Capture time budget exceeded');
+    const videoStatus = await waitForVideoFrames(page, { pageHeight, timeoutMs: videoBudget });
+    const screenshotBudget = Math.min(12000, deadlineAt - performance.now() - 1000);
+    if (screenshotBudget <= 0) throw new Error('Capture time budget exceeded');
+    const image = await screenshotFullPage(page, job, pageHeight, screenshotBudget);
     allowedUrl(page.url(),origins);
     if (image.length>20*1024*1024) throw new Error('Output too large');
     log('capture_ok',{jobId:job.jobId,durationMs:Date.now()-started,bytes:image.length,videoStatus});

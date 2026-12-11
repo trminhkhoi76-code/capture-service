@@ -8,9 +8,9 @@ Learning-oriented screenshot service on a dedicated Google Compute Engine VM (2 
 {"jobId":"demo-1","url":"https://example.com/","width":1280,"height":720,"deviceScaleFactor":1}
 ```
 
-The default mode accepts explicitly allowed HTTPS origins. Set `CAPTURE_PUBLIC_WEB=true` in the browser and worker environments to accept public HTTP and HTTPS sites with IPv4 connectivity. Capture includes the viewport, with a 4.2 million pixel cap and a 20 MiB PNG limit. Each job gets a fresh context, and the browser is recycled after 30 attempts. WebSockets and service workers are disabled.
+The default mode accepts explicitly allowed HTTPS origins. Set `CAPTURE_PUBLIC_WEB=true` in the browser and worker environments to accept public HTTP and HTTPS sites with IPv4 connectivity. The job's width, height and device scale factor define the initial viewport, capped at 4.2 million pixels. The renderer scrolls down in overlapping steps to trigger lazy loading, waits briefly for the bottom to settle, then returns to the top. The first pass takes up to nine seconds. The renderer makes one shorter pass if the page has grown while waiting for video. The PNG covers the document's full height at the requested width. It is limited to 12 million output pixels, 16,384 output pixels in height and 20 MiB. A page that exceeds those limits or keeps growing returns a capture failure. Each job gets a fresh context, and the browser is recycled after 30 attempts. WebSockets and service workers are disabled.
 
-Capture looks for a visible video for up to six seconds and gives detected video up to twelve seconds total after the page reaches DOM content loaded. A timed-out video still produces the viewport PNG, tagged with `video-status=timeout` for the console to display.
+Capture requests reduced motion and disables CSS animations, CSS transitions and Web Animations while taking the PNG. After scrolling, it looks for video within the capture area for up to six seconds and gives detected video up to twelve seconds total, subject to the job deadline. A timed-out video still produces the full-page PNG, tagged with `video-status=timeout` for the console to display.
 
 ## 1. Create a dedicated VM (billable)
 
@@ -124,6 +124,6 @@ Check that no --no-sandbox is present in the actual browser command line. Seccom
 
 - Unit tests and syntax checks in CI; real Debian GCE sandbox, firewall and SQS/S3 E2E must be verified on the target VM.
 - No dependency lockfile yet; no public API, fleet orchestration, Terraform or automatic deployment.
-- Public capture uses anonymous browsing and a single viewport.
+- Public capture uses anonymous browsing and a single viewport width. Content in independent scrolling containers is captured in its visible area.
 - Validate cross-cloud credentials, output bucket policy, actual billing, DNS and resource limits before enabling AWS worker.
 - Node service restart and browser crash recovery are separate; inspect systemd and queue retries after faults. No production SLA.

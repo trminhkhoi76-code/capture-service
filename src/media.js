@@ -4,12 +4,14 @@ const discoveryWaitMs = 6000;
 const frameWaitMs = 12000;
 const pollWaitMs = 150;
 
-function readDocumentVideoState() {
+function readDocumentVideoState(bounds) {
+  const width = bounds?.width ?? window.innerWidth;
+  const height = bounds?.height ?? window.innerHeight;
   const videos = [];
   for (const video of document.querySelectorAll('video')) {
     const rectangle = video.getBoundingClientRect();
     if (rectangle.width < 1 || rectangle.height < 1 || rectangle.right <= 0 || rectangle.bottom <= 0
-        || rectangle.left >= window.innerWidth || rectangle.top >= window.innerHeight
+        || rectangle.left >= width || rectangle.top >= height
         || !video.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
     const frames = video.getVideoPlaybackQuality();
     videos.push({
@@ -26,7 +28,8 @@ function readDocumentVideoState() {
 }
 
 async function inspectFrame(frame, viewport) {
-  if (frame.parentFrame()) {
+  const embedded = Boolean(frame.parentFrame());
+  if (embedded) {
     const element = await frame.frameElement();
     try {
       const rectangle = await element.boundingBox();
@@ -37,7 +40,7 @@ async function inspectFrame(frame, viewport) {
       await element.dispose();
     }
   }
-  return frame.evaluate(readDocumentVideoState);
+  return frame.evaluate(readDocumentVideoState, embedded ? null : viewport);
 }
 
 function hasReadyFrame(video) {
@@ -45,10 +48,11 @@ function hasReadyFrame(video) {
   return video.hasFrame && (!video.playing || video.ended || video.mediaTime >= startTime);
 }
 
-export async function waitForVideoFrames(page, { discoveryMs = discoveryWaitMs, timeoutMs = frameWaitMs } = {}) {
+export async function waitForVideoFrames(page, { discoveryMs = discoveryWaitMs, timeoutMs = frameWaitMs, pageHeight } = {}) {
   const start = performance.now();
   const deadline = start + timeoutMs;
-  const viewport = page.viewportSize();
+  const viewport = { ...page.viewportSize() };
+  if (pageHeight !== undefined) viewport.height = pageHeight;
   let sawVideo = false;
   while (performance.now() < deadline) {
     const states = [];
