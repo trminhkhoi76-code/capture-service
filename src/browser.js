@@ -2,6 +2,7 @@ import http from 'node:http';
 import { chmod } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { parseJob, captureOrigins, allowedUrl } from './job.js';
+import { waitForVideoFrames } from './media.js';
 
 const origins = captureOrigins(process.env);
 const socket = process.env.CAPTURE_SOCKET || '/run/capture-browser/renderer.sock';
@@ -22,7 +23,7 @@ async function getBrowser() {
 
 async function capture(job) {
   const started = Date.now();
-  const deadline = setTimeout(()=>{log('capture_deadline');process.exit(1)},55000);
+  const deadline = setTimeout(()=>{log('capture_deadline');process.exit(1)},60000);
   let context;
   try {
     const b = await getBrowser();
@@ -37,11 +38,12 @@ async function capture(job) {
     const response = await page.goto(job.url,{waitUntil:'domcontentloaded',timeout:20000});
     if (!response || response.status()>=400) throw new Error('Navigation failed');
     allowedUrl(page.url(),origins);
+    const videoStatus = await waitForVideoFrames(page);
     const image = await page.screenshot({type:'png',fullPage:false,animations:'disabled',timeout:12000});
     allowedUrl(page.url(),origins);
     if (image.length>20*1024*1024) throw new Error('Output too large');
-    log('capture_ok',{jobId:job.jobId,durationMs:Date.now()-started,bytes:image.length});
-    return image;
+    log('capture_ok',{jobId:job.jobId,durationMs:Date.now()-started,bytes:image.length,videoStatus});
+    return {image,videoStatus};
   } finally {
     try {
       await context?.close();
@@ -65,8 +67,8 @@ const server = http.createServer({requestTimeout:10000,headersTimeout:5000},asyn
     }
     clearTimeout(requestDeadline);
     const job=parseJob(Buffer.concat(chunks).toString('utf8'),origins);
-    const image=await capture(job);
-    res.writeHead(200,{'content-type':'image/png','content-length':image.length}).end(image);
+    const {image,videoStatus}=await capture(job);
+    res.writeHead(200,{'content-type':'image/png','content-length':image.length,'x-capture-video-status':videoStatus}).end(image);
   } catch(err) {
     log('capture_failed',{error:err.name});
     if(!res.destroyed) res.writeHead(422).end('Capture failed');

@@ -2,7 +2,7 @@ import { SQSClient, ReceiveMessageCommand, DeleteMessageCommand } from '@aws-sdk
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { parseJob, captureOrigins, objectKey } from './job.js';
-import { CaptureRejected, render } from './ipc.js';
+import { CaptureRejected, renderWithStatus } from './ipc.js';
 
 const origins=captureOrigins(process.env);
 const {AWS_REGION:region,SQS_QUEUE_URL:queue,S3_BUCKET:bucket}=process.env;
@@ -19,9 +19,10 @@ async function processMessage(message) {
   const job=parseJob(message.Body,origins);
   let key=objectKey(job);
   let result;
+  let videoStatus;
   let contentType='image/png';
   try {
-    result=await render(job);
+    ({image:result,videoStatus}=await renderWithStatus(job));
   } catch(err) {
     if (!(err instanceof CaptureRejected)) throw err;
     key=key.replace(/\.png$/, '.failed');
@@ -29,13 +30,16 @@ async function processMessage(message) {
     contentType='application/octet-stream';
   }
   try {
-    await s3.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:result,ContentType:contentType,IfNoneMatch:'*',ServerSideEncryption:'AES256'}),{abortSignal:AbortSignal.timeout(25000)});
+    await s3.send(new PutObjectCommand({
+      Bucket:bucket,Key:key,Body:result,ContentType:contentType,IfNoneMatch:'*',ServerSideEncryption:'AES256',
+      Metadata:videoStatus ? {'video-status':videoStatus} : undefined,
+    }),{abortSignal:AbortSignal.timeout(25000)});
   } catch(err) {
     if(err.$metadata?.httpStatusCode!==412)throw err;
     log('duplicate_output',{jobId:job.jobId});
   }
   await sqs.send(new DeleteMessageCommand({QueueUrl:queue,ReceiptHandle:message.ReceiptHandle}),{abortSignal:AbortSignal.timeout(15000)});
-  log('job_done',{jobId:job.jobId,key,durationMs:Date.now()-start});
+  log('job_done',{jobId:job.jobId,key,durationMs:Date.now()-start,videoStatus});
 }
 let failures=0;
 while(!stopping){

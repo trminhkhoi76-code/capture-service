@@ -12,7 +12,7 @@ units=()
 for name in capture-browser capture-egress capture-firewall; do
   units+=("$name.service")
 done
-modules=(browser egress ipc job public-url worker)
+modules=(browser egress ipc job media public-url worker)
 config=(browser worker)
 
 test -f "$install_dir/node_modules/playwright/package.json"

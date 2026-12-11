@@ -10,6 +10,8 @@ Learning-oriented screenshot service on a dedicated Google Compute Engine VM (2 
 
 The default mode accepts explicitly allowed HTTPS origins. Set `CAPTURE_PUBLIC_WEB=true` in the browser and worker environments to accept public HTTP and HTTPS sites with IPv4 connectivity. Capture includes the viewport, with a 4.2 million pixel cap and a 20 MiB PNG limit. Each job gets a fresh context, and the browser is recycled after 30 attempts. WebSockets and service workers are disabled.
 
+Capture looks for a visible video for up to six seconds and gives detected video up to twelve seconds total after the page reaches DOM content loaded. A timed-out video still produces the viewport PNG, tagged with `video-status=timeout` for the console to display.
+
 ## 1. Create a dedicated VM (billable)
 
 Run in Cloud Shell after checking project, zone, quota and billing. If a suitable VM exists, skip creation. Debian 12 is officially supported by Playwright; CentOS is intentionally not the deployment target.
